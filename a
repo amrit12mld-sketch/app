@@ -1,0 +1,370 @@
+1. FOLDER STRUCTURE
+Backend (/backend)
+backend/
+├── src/
+│   ├── config/
+│   │   └── db.js
+│   ├── controllers/
+│   │   ├── authController.js
+│   │   ├── clientController.js
+│   │   ├── documentController.js
+│   │   ├── studentController.js
+│   │   ├── paymentController.js
+│   │   ├── activityLogController.js
+│   ├── middleware/
+│   │   ├── auth.js
+│   │   └── roles.js
+│   ├── models/
+│   │   ├── User.js
+│   │   ├── Client.js
+│   │   ├── VisaDetail.js
+│   │   ├── Document.js
+│   │   ├── StudentCourse.js
+│   │   ├── Payment.js
+│   │   ├── ActivityLog.js
+│   ├── routes/
+│   │   ├── auth.js
+│   │   ├── clients.js
+│   │   ├── documents.js
+│   │   ├── students.js
+│   │   ├── payments.js
+│   │   ├── activityLogs.js
+│   ├── utils/
+│   │   ├── jwt.js
+│   │   ├── fileUpload.js
+│   │   └── excelExport.js
+│   ├── app.js
+│   └── server.js
+├── .env
+├── package.json
+└── README.md
+Frontend (/frontend)
+frontend/
+├── public/
+│   └── index.html
+├── src/
+│   ├── assets/
+│   ├── components/
+│   │   ├── auth/
+│   │   │   ├── LoginForm.jsx
+│   │   ├── dashboard/
+│   │   │   ├── DashboardStats.jsx
+│   │   │   ├── VisaSuccessChart.jsx
+│   │   │   ├── ActivityFeed.jsx
+│   │   │   ├── NotificationsPanel.jsx
+│   │   ├── clients/
+│   │   │   ├── ClientList.jsx
+│   │   │   ├── AddClientForm.jsx
+│   │   │   ├── ClientProfile.jsx
+│   │   │   ├── DocumentUpload.jsx
+│   │   ├── students/
+│   │   │   ├── StudentList.jsx
+│   │   │   ├── AddStudentForm.jsx
+│   │   │   ├── PaymentHistory.jsx
+│   │   ├── common/
+│   │   │   ├── Sidebar.jsx
+│   │   │   ├── Navbar.jsx
+│   │   │   ├── Card.jsx
+│   │   │   ├── Modal.jsx
+│   │   │   ├── SearchBar.jsx
+│   │   │   ├── FilterBar.jsx
+│   ├── context/
+│   │   ├── AuthContext.jsx
+│   ├── hooks/
+│   ├── pages/
+│   │   ├── Login.jsx
+│   │   ├── Dashboard.jsx
+│   │   ├── Clients.jsx
+│   │   ├── ClientDetails.jsx
+│   │   ├── Students.jsx
+│   │   ├── Staff.jsx
+│   │   ├── NotFound.jsx
+│   ├── routes/
+│   │   └── PrivateRoute.jsx
+│   ├── services/
+│   │   ├── api.js
+│   ├── styles/
+│   │   └── tailwind.css
+│   ├── App.jsx
+│   └── main.jsx
+├── .env
+├── package.json
+└── README.md
+2. DATABASE SCHEMA (PostgreSQL)
+-- USERS
+CREATE TABLE users (
+    id SERIAL PRIMARY KEY,
+    name VARCHAR(100) NOT NULL,
+    email VARCHAR(100) UNIQUE NOT NULL,
+    password_hash VARCHAR(255) NOT NULL,
+    role VARCHAR(10) NOT NULL CHECK (role IN ('admin', 'staff')),
+    created_at TIMESTAMP DEFAULT NOW(),
+    updated_at TIMESTAMP DEFAULT NOW()
+);
+
+-- CLIENTS
+CREATE TABLE clients (
+    id SERIAL PRIMARY KEY,
+    full_name VARCHAR(100) NOT NULL,
+    passport_number VARCHAR(50) UNIQUE NOT NULL,
+    dob DATE NOT NULL,
+    phone VARCHAR(20),
+    email VARCHAR(100),
+    address TEXT,
+    assigned_staff_id INTEGER REFERENCES users(id),
+    notes TEXT,
+    created_at TIMESTAMP DEFAULT NOW(),
+    updated_at TIMESTAMP DEFAULT NOW()
+);
+
+-- VISA DETAILS
+CREATE TABLE visa_details (
+    id SERIAL PRIMARY KEY,
+    client_id INTEGER REFERENCES clients(id) ON DELETE CASCADE,
+    visa_category VARCHAR(20) NOT NULL CHECK (visa_category IN ('Study', 'Work', 'Visitor')),
+    country VARCHAR(50) NOT NULL,
+    intake VARCHAR(10),
+    university_college VARCHAR(100),
+    course VARCHAR(100),
+    current_stage VARCHAR(30),
+    stage_dates JSONB, -- { "Lead Generated": "2024-01-01", ... }
+    created_at TIMESTAMP DEFAULT NOW(),
+    updated_at TIMESTAMP DEFAULT NOW()
+);
+
+-- DOCUMENTS
+CREATE TABLE documents (
+    id SERIAL PRIMARY KEY,
+    client_id INTEGER REFERENCES clients(id) ON DELETE CASCADE,
+    doc_type VARCHAR(50) NOT NULL,
+    file_url TEXT NOT NULL,
+    uploaded_by INTEGER REFERENCES users(id),
+    uploaded_at TIMESTAMP DEFAULT NOW()
+);
+
+-- STUDENT COURSES (IELTS/PTE/SPOKEN)
+CREATE TABLE student_courses (
+    id SERIAL PRIMARY KEY,
+    student_name VARCHAR(100) NOT NULL,
+    course_type VARCHAR(10) NOT NULL CHECK (course_type IN ('IELTS', 'PTE', 'Spoken')),
+    batch_timing VARCHAR(50),
+    total_fees NUMERIC(10,2) NOT NULL,
+    paid_fees NUMERIC(10,2) DEFAULT 0,
+    reminder_date DATE,
+    notes TEXT,
+    created_at TIMESTAMP DEFAULT NOW(),
+    updated_at TIMESTAMP DEFAULT NOW()
+);
+
+-- PAYMENTS
+CREATE TABLE payments (
+    id SERIAL PRIMARY KEY,
+    student_course_id INTEGER REFERENCES student_courses(id) ON DELETE CASCADE,
+    amount NUMERIC(10,2) NOT NULL,
+    payment_date DATE NOT NULL,
+    payment_mode VARCHAR(20),
+    remarks TEXT,
+    created_at TIMESTAMP DEFAULT NOW()
+);
+
+-- ACTIVITY LOGS
+CREATE TABLE activity_logs (
+    id SERIAL PRIMARY KEY,
+    user_id INTEGER REFERENCES users(id),
+    action VARCHAR(255) NOT NULL,
+    target_type VARCHAR(50),
+    target_id INTEGER,
+    details JSONB,
+    created_at TIMESTAMP DEFAULT NOW()
+);
+3. API ENDPOINT LIST
+Auth
+
+POST /api/auth/login – Login, returns JWT
+POST /api/auth/logout – Logout (client-side)
+GET /api/auth/me – Get current user info
+Users/Staff
+
+GET /api/users – [Admin] List all staff
+POST /api/users – [Admin] Add staff
+PATCH /api/users/:id – [Admin] Update staff
+DELETE /api/users/:id – [Admin] Delete staff
+Clients
+
+GET /api/clients – List clients (staff: only assigned)
+POST /api/clients – Add client
+GET /api/clients/:id – Get client details
+PATCH /api/clients/:id – Update client
+DELETE /api/clients/:id – [Admin] Delete client
+GET /api/clients/export – Export clients to Excel
+GET /api/clients/:id/pdf – Generate PDF summary
+Visa Details
+
+GET /api/clients/:id/visa – Get visa details
+PATCH /api/clients/:id/visa – Update visa stage
+Documents
+
+POST /api/clients/:id/documents – Upload document(s)
+GET /api/clients/:id/documents – List documents
+GET /api/documents/:docId – Download/view document
+DELETE /api/documents/:docId – Delete document
+Student Courses
+
+GET /api/students – List students
+POST /api/students – Add student
+GET /api/students/:id – Get student details
+PATCH /api/students/:id – Update student
+DELETE /api/students/:id – Delete student
+Payments
+
+POST /api/students/:id/payments – Add payment
+GET /api/students/:id/payments – List payments
+Dashboard
+
+GET /api/dashboard/summary – Dashboard stats
+GET /api/dashboard/visa-success – Visa success chart data
+GET /api/dashboard/activity – Recent activity feed
+Activity Logs
+
+GET /api/activity-logs – [Admin] List activity logs
+Notes
+
+POST /api/clients/:id/notes – Add note
+GET /api/clients/:id/notes – List notes
+4. SAMPLE FRONTEND UI COMPONENTS
+Sidebar Navigation (Sidebar.jsx)
+import { Link } from "react-router-dom";
+export default function Sidebar({ role }) {
+  return (
+    <aside className="bg-black text-yellow-400 w-64 min-h-screen flex flex-col">
+      <div className="p-6 text-2xl font-bold text-red-600">AP Education</div>
+      <nav className="flex-1">
+        <Link to="/dashboard" className="block py-2 px-4 hover:bg-yellow-400 hover:text-black rounded">Dashboard</Link>
+        <Link to="/clients" className="block py-2 px-4 hover:bg-yellow-400 hover:text-black rounded">Clients</Link>
+        <Link to="/students" className="block py-2 px-4 hover:bg-yellow-400 hover:text-black rounded">IELTS/PTE/Spoken</Link>
+        {role === "admin" && (
+          <Link to="/staff" className="block py-2 px-4 hover:bg-yellow-400 hover:text-black rounded">Staff</Link>
+        )}
+      </nav>
+      <div className="p-4 border-t border-yellow-400">
+        <button className="w-full bg-red-600 text-white py-2 rounded">Logout</button>
+      </div>
+    </aside>
+  );
+}
+Dashboard Stats Card (DashboardStats.jsx)
+export default function DashboardStats({ stats }) {
+  const items = [
+    { label: "Total Clients", value: stats.totalClients },
+    { label: "Study Visa", value: stats.studyVisa },
+    { label: "Work Visa", value: stats.workVisa },
+    { label: "Visitor Visa", value: stats.visitorVisa },
+    { label: "IELTS Students", value: stats.ielts },
+    { label: "PTE Students", value: stats.pte },
+    { label: "Spoken Students", value: stats.spoken },
+    { label: "Pending Docs", value: stats.pendingDocs },
+    { label: "Pending Fees", value: stats.pendingFees },
+    { label: "Visas Approved (Monthly)", value: stats.visasApprovedMonthly },
+  ];
+  return (
+    <div className="grid grid-cols-2 md:grid-cols-5 gap-4">
+      {items.map((item) => (
+        <div key={item.label} className="bg-yellow-400 text-black rounded shadow p-4 flex flex-col items-center">
+          <div className="text-2xl font-bold">{item.value}</div>
+          <div className="text-sm">{item.label}</div>
+        </div>
+      ))}
+    </div>
+  );
+}
+Add Client Form (AddClientForm.jsx)
+import { useState } from "react";
+export default function AddClientForm({ onSubmit }) {
+  const [form, setForm] = useState({
+    fullName: "", passportNumber: "", dob: "", phone: "", email: "", address: "",
+    visaCategory: "Study", country: "", intake: "", university: "", course: ""
+  });
+  function handleChange(e) {
+    setForm({ ...form, [e.target.name]: e.target.value });
+  }
+  function handleSubmit(e) {
+    e.preventDefault();
+    onSubmit(form);
+  }
+  return (
+    <form onSubmit={handleSubmit} className="bg-white p-6 rounded shadow space-y-4">
+      <div className="grid grid-cols-2 gap-4">
+        <input name="fullName" placeholder="Full Name" value={form.fullName} onChange={handleChange} required className="input" />
+        <input name="passportNumber" placeholder="Passport Number" value={form.passportNumber} onChange={handleChange} required className="input" />
+        <input name="dob" type="date" placeholder="DOB" value={form.dob} onChange={handleChange} required className="input" />
+        <input name="phone" placeholder="Phone" value={form.phone} onChange={handleChange} className="input" />
+        <input name="email" placeholder="Email" value={form.email} onChange={handleChange} className="input" />
+        <input name="address" placeholder="Address" value={form.address} onChange={handleChange} className="input" />
+      </div>
+      <div className="grid grid-cols-2 gap-4">
+        <select name="visaCategory" value={form.visaCategory} onChange={handleChange} className="input">
+          <option>Study</option><option>Work</option><option>Visitor</option>
+        </select>
+        <input name="country" placeholder="Country" value={form.country} onChange={handleChange} className="input" />
+        <input name="intake" placeholder="Intake (Jan/May/Sep)" value={form.intake} onChange={handleChange} className="input" />
+        <input name="university" placeholder="University/College" value={form.university} onChange={handleChange} className="input" />
+        <input name="course" placeholder="Course" value={form.course} onChange={handleChange} className="input" />
+      </div>
+      <button type="submit" className="bg-yellow-400 text-black px-4 py-2 rounded">Add Client</button>
+    </form>
+  );
+}
+5. ROLE-BASED MIDDLEWARE EXAMPLE (Express)
+// backend/src/middleware/roles.js
+module.exports = function(requiredRole) {
+  return function(req, res, next) {
+    if (!req.user) return res.status(401).json({ message: "Unauthorized" });
+    if (req.user.role !== requiredRole) return res.status(403).json({ message: "Forbidden" });
+    next();
+  };
+};
+
+// Usage in route
+const express = require('express');
+const router = express.Router();
+const auth = require('../middleware/auth');
+const role = require('../middleware/roles');
+
+router.post('/users', auth, role('admin'), (req, res) => {
+  // Only admin can add staff
+});
+6. JWT AUTH MIDDLEWARE (Express)
+// backend/src/middleware/auth.js
+const jwt = require('jsonwebtoken');
+module.exports = function(req, res, next) {
+  const token = req.headers['authorization']?.split(' ')[1];
+  if (!token) return res.status(401).json({ message: "No token provided" });
+  try {
+    const decoded = jwt.verify(token, process.env.JWT_SECRET);
+    req.user = decoded;
+    next();
+  } catch (err) {
+    res.status(401).json({ message: "Invalid token" });
+  }
+};
+7. ENVIRONMENT VARIABLES EXAMPLE
+backend/.env
+
+DATABASE_URL=postgresql://user:password@host:port/dbname
+JWT_SECRET=your_jwt_secret
+PORT=4000
+frontend/.env
+
+VITE_API_URL=https://your-backend-url.com/api
+8. DEPLOYMENT
+Frontend: Deploy /frontend to Vercel
+Backend: Deploy /backend to Railway
+Use environment variables for secrets and DB connection.
+Use production build (npm run build for frontend, npm start for backend).
+9. NOTES
+Use Multer for file uploads in Express.
+Use jsonwebtoken for JWT.
+Use pg for PostgreSQL in Node.js.
+Use react-router-dom for routing in React.
+Use react-query or SWR for data fetching.
+Use xlsx for Excel export, pdfkit for PDF generation.
